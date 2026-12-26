@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { documentTypeNames } from '@/utils/parapheurUi'
 import ParapheurPageHeader from '@/components/parapheur/ParapheurPageHeader.vue'
 import UserAutocomplete from '@/components/common/UserAutocomplete.vue'
 import {
@@ -697,7 +698,7 @@ onMounted(async () => {
               v-if="item.type?.name"
               class="text-caption text-medium-emphasis"
             >
-              {{ item.type.name }}
+              {{ documentTypeNames(item) }}
             </div>
           </div>
         </template>

@@ -106,7 +106,9 @@ class DocumentController extends Controller
         $data = $request->validate([
             'object' => ['required', 'string', 'max:500'],
             'reference' => ['nullable', 'string', 'max:100', 'unique:documents,reference'],
-            'document_type_id' => ['required', 'exists:document_types,id'],
+            'document_type_id' => [Rule::requiredIf(! $request->exists('document_type_ids')), 'nullable', 'exists:document_types,id'],
+            'document_type_ids' => ['sometimes', 'required', 'array', 'min:1'],
+            'document_type_ids.*' => ['required', 'integer', 'distinct', 'exists:document_types,id'],
             'structure_id' => ['nullable', 'exists:structures,id'],
             'priority' => ['nullable', Rule::in(['normale', 'importante', 'urgente', 'tres_urgente'])],
             'confidentiality' => ['nullable', Rule::in(['normal', 'restreint', 'confidentiel', 'tres_confidentiel'])],
@@ -127,6 +129,20 @@ class DocumentController extends Controller
             'transmit_message' => ['nullable', 'string'],
             'workflow_id' => ['nullable', 'exists:workflows,id'],
         ]);
+
+        if (isset($data['document_type_ids'])) {
+            $typeIds = array_values(array_map('intval', $data['document_type_ids']));
+            $data['document_type_id'] = $typeIds[0];
+            $data['document_type_ids'] = $typeIds;
+        }
+
+        if (empty($data['structure_id'])) {
+            $issuingStructure = app(\App\Services\Organization\IssuingStructureResolver::class)
+                ->resolve($request->user());
+            if ($issuingStructure) {
+                $data['structure_id'] = $issuingStructure->id;
+            }
+        }
 
         if (isset($data['keywords']) && is_string($data['keywords'])) {
             $decoded = json_decode($data['keywords'], true);
@@ -183,6 +199,7 @@ class DocumentController extends Controller
 
         $document->load([
             'type',
+            'additionalTypes',
             'category',
             'structure',
             'ownerStructure',

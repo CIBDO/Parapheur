@@ -34,7 +34,8 @@ class DocumentTypeController extends Controller
 
     public function destroy(DocumentType $documentType): JsonResponse
     {
-        if ($documentType->documents()->exists()) {
+        if ($documentType->documents()->exists()
+            || \Illuminate\Support\Facades\DB::table('document_additional_types')->where('document_type_id', $documentType->id)->exists()) {
             return response()->json([
                 'message' => 'Impossible de supprimer un type déjà utilisé par des documents.',
             ], 422);

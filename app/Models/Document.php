@@ -110,11 +110,24 @@ class Document extends Model
                 $document->uuid = (string) Str::uuid();
             }
         });
+
+        static::updated(function (self $document): void {
+            if ($document->wasChanged('document_type_id')) {
+                $document->additionalTypes()->detach($document->document_type_id);
+                $document->unsetRelation('additionalTypes');
+            }
+        });
     }
 
     public function type(): BelongsTo
     {
         return $this->belongsTo(DocumentType::class, 'document_type_id');
+    }
+
+    public function additionalTypes(): BelongsToMany
+    {
+        return $this->belongsToMany(DocumentType::class, 'document_additional_types', 'document_id', 'document_type_id')
+            ->orderBy('document_additional_types.sort_order');
     }
 
     public function category(): BelongsTo

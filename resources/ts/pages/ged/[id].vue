@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { documentTypeNames } from '@/utils/parapheurUi'
 import OnlyOfficeEditor from '@/components/parapheur/OnlyOfficeEditor.vue'
 import GedBackButton from '@/components/ged/GedBackButton.vue'
 import ParapheurPageHeader from '@/components/parapheur/ParapheurPageHeader.vue'
@@ -505,7 +506,7 @@ const publicationHint = computed(() => {
             >
               <VCard class="parapheur-section-card mb-4">
                 <VCardText>
-                  <div class="text-body-2 mb-2"><strong>Type :</strong> {{ doc.type?.name || '—' }}</div>
+                  <div class="text-body-2 mb-2"><strong>Type :</strong> {{ documentTypeNames(doc) || '—' }}</div>
                   <div class="text-body-2 mb-2"><strong>Catégorie :</strong> {{ doc.category?.name || '—' }}</div>
                   <div class="text-body-2 mb-2"><strong>Structure :</strong> {{ doc.structure?.name || '—' }}</div>
                   <div class="text-body-2 mb-2"><strong>Auteur :</strong> {{ doc.author?.name || '—' }}</div>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ParapheurPageHeader from '@/components/parapheur/ParapheurPageHeader.vue'
+import SelectedFileList from '@/components/parapheur/SelectedFileList.vue'
 import UserAutocomplete from '@/components/common/UserAutocomplete.vue'
 import {
   confidentialityOptions,
@@ -15,24 +16,33 @@ definePage({
   },
 })
 
+interface IssuingStructure {
+  id: number
+  code: string
+  name: string
+  parent?: { id: number; code: string; name: string } | null
+}
+
 const router = useRouter()
+const userData = useCookie<Record<string, any> | null>('userData')
 
 const documentTypes = ref<Array<{ id: number; name: string }>>([])
 const structures = ref<Array<{ id: number; name: string; code: string }>>([])
 const users = ref<Array<{ id: number; name: string; email: string }>>([])
 const workflows = ref<Array<{ id: number; name: string; code: string }>>([])
+const issuingStructure = ref<IssuingStructure | null>(null)
+const structureTouched = ref(false)
 
 const form = ref({
   object: '',
   reference: '',
-  document_type_id: null as number | null,
+  document_type_ids: [] as number[],
   structure_id: null as number | null,
   priority: 'normale',
   confidentiality: 'normal',
   expected_action: 'validation',
   due_date: '',
   document_date: '',
-  keywords: '',
   transmit_mode: 'libre' as 'none' | 'libre' | 'predefini',
   transmit_to_ids: [] as number[],
   workflow_id: null as number | null,
@@ -43,7 +53,24 @@ const mainFile = ref<File | File[] | null>(null)
 const piecesJointes = ref<File | File[] | null>(null)
 const annexes = ref<File | File[] | null>(null)
 const saving = ref(false)
+const loading = ref(true)
+const loadFailed = ref(false)
 const errorMessage = ref('')
+
+const selectedTypes = computed<number[]>({
+  get: () => form.value.document_type_ids,
+  set: value => {
+    form.value.document_type_ids = value ?? []
+  },
+})
+
+const selectedStructure = computed<number | null>({
+  get: () => form.value.structure_id,
+  set: value => {
+    structureTouched.value = true
+    form.value.structure_id = value
+  },
+})
 
 const asFile = (value: File | File[] | null | undefined): File | null => {
   if (!value)
@@ -59,24 +86,139 @@ const asFiles = (value: File | File[] | null | undefined): File[] => {
   return Array.isArray(value) ? value.filter(Boolean) : [value]
 }
 
+const cumulativeFiles = (target: typeof piecesJointes) => computed<File[] | null>({
+  get: () => asFiles(target.value),
+  set: value => {
+    const incoming = asFiles(value)
+    if (!incoming.length) {
+      target.value = null
+
+      return
+    }
+
+    const next = [...asFiles(target.value)]
+    for (const file of incoming) {
+      const exists = next.some(existing =>
+        existing.name === file.name
+        && existing.size === file.size
+        && existing.lastModified === file.lastModified,
+      )
+      if (!exists)
+        next.push(file)
+    }
+    target.value = next
+  },
+})
+
+const piecesJointesInput = cumulativeFiles(piecesJointes)
+const annexesInput = cumulativeFiles(annexes)
+
+// Permet de resélectionner un fichier précédemment retiré.
+const resetFileInput = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  nextTick(() => {
+    input.value = ''
+  })
+}
+
 const canSubmit = computed(() =>
-  Boolean(form.value.object.trim() && form.value.document_type_id),
+  Boolean(form.value.object.trim() && form.value.document_type_ids.length && !loading.value && !loadFailed.value),
 )
 
-onMounted(async () => {
-  const [types, structs, people, circuits] = await Promise.all([
-    $api('/meta/document-types'),
-    $api('/meta/structures'),
-    $api('/meta/users'),
-    $api('/meta/workflows'),
-  ])
-  documentTypes.value = types
-  structures.value = structs
-  users.value = people
-  workflows.value = circuits
+const isOwnStructure = computed(() =>
+  Boolean(issuingStructure.value && Number(form.value.structure_id) === Number(issuingStructure.value.id)),
+)
+
+const restoreIssuingStructure = () => {
+  structureTouched.value = false
+  form.value.structure_id = issuingStructure.value?.id ?? null
+}
+
+let structureRequest = 0
+
+const refreshIssuingStructure = async () => {
+  const request = ++structureRequest
+  const data = await $api<{ structure: IssuingStructure | null }>('/meta/issuing-structure')
+  if (request !== structureRequest)
+    return
+
+  issuingStructure.value = data.structure
+  if (data.structure && !structures.value.some(s => Number(s.id) === Number(data.structure?.id)))
+    structures.value = [...structures.value, data.structure]
+
+  if (!structureTouched.value && !saving.value)
+    form.value.structure_id = data.structure?.id ?? null
+}
+
+const load = async () => {
+  loading.value = true
+  loadFailed.value = false
+  errorMessage.value = ''
+  try {
+    const [types, structs, people, circuits] = await Promise.all([
+      $api('/meta/document-types'),
+      $api('/meta/structures'),
+      $api('/meta/users'),
+      $api('/meta/workflows'),
+    ])
+    documentTypes.value = types
+    structures.value = structs
+    users.value = people
+    workflows.value = circuits
+    await refreshIssuingStructure()
+  }
+  catch (e: any) {
+    loadFailed.value = true
+    errorMessage.value = e?.data?.message || 'Impossible de charger les données du formulaire.'
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+let lastRefresh = 0
+const refreshOnReturn = async () => {
+  if (document.visibilityState !== 'visible' || loading.value || loadFailed.value || saving.value)
+    return
+  if (Date.now() - lastRefresh < 1000)
+    return
+
+  lastRefresh = Date.now()
+  try {
+    await refreshIssuingStructure()
+  }
+  catch {
+    // Conserver la structure déjà chargée en cas de coupure temporaire.
+  }
+}
+
+watch(
+  () => [
+    userData.value?.id,
+    userData.value?.structure?.id,
+    userData.value?.mailContext?.current?.assignment_id,
+  ],
+  () => {
+    if (!loading.value && !loadFailed.value)
+      refreshIssuingStructure().catch(() => {})
+  },
+)
+
+onMounted(() => {
+  load()
+  window.addEventListener('focus', refreshOnReturn)
+  document.addEventListener('visibilitychange', refreshOnReturn)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('focus', refreshOnReturn)
+  document.removeEventListener('visibilitychange', refreshOnReturn)
 })
 
 const submit = async () => {
+  if (saving.value)
+    return
+
   errorMessage.value = ''
   if (!canSubmit.value) {
     errorMessage.value = 'Renseignez au minimum l’objet et le type de document.'
@@ -87,7 +229,7 @@ const submit = async () => {
   saving.value = true
   try {
     const body = new FormData()
-    const skip = ['transmit_mode', 'keywords', 'transmit_to_ids', 'workflow_id', 'transmit_message']
+    const skip = ['document_type_ids', 'transmit_mode', 'transmit_to_ids', 'workflow_id', 'transmit_message']
     Object.entries(form.value).forEach(([key, value]) => {
       if (skip.includes(key))
         return
@@ -95,10 +237,7 @@ const submit = async () => {
         body.append(key, String(value))
     })
 
-    if (form.value.keywords.trim()) {
-      const kws = form.value.keywords.split(',').map(k => k.trim()).filter(Boolean)
-      body.append('keywords', JSON.stringify(kws))
-    }
+    form.value.document_type_ids.forEach(id => body.append('document_type_ids[]', String(id)))
 
     const principal = asFile(mainFile.value)
     if (principal)
@@ -126,7 +265,10 @@ const submit = async () => {
     await router.push({ name: 'parapheur-id', params: { id: doc.id } })
   }
   catch (e: any) {
-    errorMessage.value = e?.data?.message || 'Échec de l\'enregistrement'
+    const errors = e?.data?.errors
+    const firstError = errors ? (Object.values(errors).flat()[0] as string | undefined) : undefined
+    errorMessage.value = firstError || e?.data?.message || 'Échec de l\'enregistrement'
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   finally {
     saving.value = false
@@ -135,7 +277,7 @@ const submit = async () => {
 </script>
 
 <template>
-  <div>
+  <div class="new-document">
     <ParapheurPageHeader
       title="Nouveau document"
       subtitle="Déposez un dossier et lancez sa circulation"
@@ -161,7 +303,26 @@ const submit = async () => {
       @click:close="errorMessage = ''"
     >
       {{ errorMessage }}
+      <template
+        v-if="loadFailed"
+        #append
+      >
+        <VBtn
+          variant="text"
+          color="error"
+          @click="load"
+        >
+          Réessayer
+        </VBtn>
+      </template>
     </VAlert>
+
+    <VProgressLinear
+      v-if="loading"
+      indeterminate
+      color="primary"
+      class="mb-4"
+    />
 
     <VCard>
       <VCardText class="pa-6">
@@ -198,12 +359,21 @@ const submit = async () => {
               cols="12"
               md="6"
             >
-              <AppSelect
-                v-model="form.document_type_id"
+              <AppAutocomplete
+                v-model="selectedTypes"
                 :items="documentTypes"
                 item-title="name"
                 item-value="id"
                 label="Type de document *"
+                placeholder="Sélectionner des types"
+                hint="Plusieurs types peuvent être sélectionnés"
+                persistent-hint
+                no-data-text="Aucun type trouvé"
+                multiple
+                chips
+                closable-chips
+                clearable
+                :loading="loading"
               />
             </VCol>
             <VCol
@@ -211,13 +381,27 @@ const submit = async () => {
               md="6"
             >
               <AppSelect
-                v-model="form.structure_id"
+                v-model="selectedStructure"
                 :items="structures"
                 :item-title="(i: any) => `${i.code} — ${i.name}`"
                 item-value="id"
                 label="Structure émettrice"
-                clearable
+                :loading="loading"
               />
+              <button
+                v-if="issuingStructure && !isOwnStructure"
+                type="button"
+                class="structure-reset"
+                @click="restoreIssuingStructure"
+              >
+                Reprendre mon service
+              </button>
+              <div
+                v-else-if="!loading && !issuingStructure"
+                class="text-caption text-medium-emphasis mt-1"
+              >
+                Aucun service actif n’est associé à votre compte.
+              </div>
             </VCol>
             <VCol
               cols="12"
@@ -246,7 +430,8 @@ const submit = async () => {
           <VRow>
             <VCol
               cols="12"
-              md="4"
+              sm="6"
+              lg="3"
             >
               <AppSelect
                 v-model="form.priority"
@@ -258,7 +443,8 @@ const submit = async () => {
             </VCol>
             <VCol
               cols="12"
-              md="4"
+              sm="6"
+              lg="3"
             >
               <AppSelect
                 v-model="form.confidentiality"
@@ -270,7 +456,8 @@ const submit = async () => {
             </VCol>
             <VCol
               cols="12"
-              md="4"
+              sm="6"
+              lg="3"
             >
               <AppTextField
                 v-model="form.due_date"
@@ -280,7 +467,8 @@ const submit = async () => {
             </VCol>
             <VCol
               cols="12"
-              md="6"
+              sm="6"
+              lg="3"
             >
               <AppTextField
                 v-model="form.document_date"
@@ -288,17 +476,7 @@ const submit = async () => {
                 label="Date du document"
               />
             </VCol>
-            <VCol
-              cols="12"
-              md="6"
-            >
-              <AppTextField
-                v-model="form.keywords"
-                label="Mots-clés"
-                placeholder="séparés par des virgules"
-              />
-            </VCol>
-          </VRow>
+</VRow>
         </div>
 
         <div class="parapheur-form-section">
@@ -310,16 +488,7 @@ const submit = async () => {
             />
             Fichiers
           </div>
-          <VAlert
-            type="info"
-            variant="tonal"
-            class="mb-4"
-            density="compact"
-          >
-            Le <strong>document principal</strong> est le fichier à viser / valider.
-            Vous pouvez joindre plusieurs <strong>pièces jointes</strong> et <strong>annexes</strong>.
-          </VAlert>
-          <VRow>
+<VRow>
             <VCol cols="12">
               <VFileInput
                 v-model="mainFile"
@@ -337,34 +506,42 @@ const submit = async () => {
               md="6"
             >
               <VFileInput
-                v-model="piecesJointes"
+                v-model="piecesJointesInput"
                 label="Pièces jointes"
+                @change="resetFileInput"
                 prepend-icon=""
                 prepend-inner-icon="tabler-paperclip"
                 multiple
-                chips
-                show-size
                 clearable
                 hint="Plusieurs fichiers autorisés"
                 persistent-hint
-              />
+              >
+                <template #selection="{ fileNames }">
+                  {{ fileNames.length }} {{ fileNames.length > 1 ? 'fichiers' : 'fichier' }}
+                </template>
+              </VFileInput>
+              <SelectedFileList v-model="piecesJointes" />
             </VCol>
             <VCol
               cols="12"
               md="6"
             >
               <VFileInput
-                v-model="annexes"
+                v-model="annexesInput"
                 label="Annexes"
+                @change="resetFileInput"
                 prepend-icon=""
                 prepend-inner-icon="tabler-files"
                 multiple
-                chips
-                show-size
                 clearable
                 hint="Plusieurs fichiers autorisés"
                 persistent-hint
-              />
+              >
+                <template #selection="{ fileNames }">
+                  {{ fileNames.length }} {{ fileNames.length > 1 ? 'fichiers' : 'fichier' }}
+                </template>
+              </VFileInput>
+              <SelectedFileList v-model="annexes" />
             </VCol>
           </VRow>
         </div>
@@ -447,6 +624,7 @@ const submit = async () => {
         <VSpacer />
         <VBtn
           color="primary"
+          variant="flat"
           size="large"
           prepend-icon="tabler-device-floppy"
           :loading="saving"
@@ -459,3 +637,21 @@ const submit = async () => {
     </VCard>
   </div>
 </template>
+
+<style scoped>
+.new-document {
+  inline-size: 100%;
+  max-inline-size: none;
+}
+
+.structure-reset {
+  margin-block-start: 0.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgb(var(--v-theme-primary));
+  cursor: pointer;
+  font-size: 0.78rem;
+  text-decoration: underline;
+}
+</style>

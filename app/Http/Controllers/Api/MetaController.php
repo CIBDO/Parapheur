@@ -35,6 +35,20 @@ class MetaController extends Controller
         );
     }
 
+    public function issuingStructure(Request $request, \App\Services\Organization\IssuingStructureResolver $resolver): JsonResponse
+    {
+        $structure = $resolver->resolve($request->user()->fresh());
+
+        return response()->json([
+            'structure' => $structure ? [
+                'id' => (int) $structure->id,
+                'code' => $structure->code,
+                'name' => $structure->name,
+                'parent' => $structure->parent?->only(['id', 'code', 'name']),
+            ] : null,
+        ]);
+    }
+
     public function structures(): JsonResponse
     {
         return response()->json(

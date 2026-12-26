@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { documentTypeNames } from '@/utils/parapheurUi'
 import OnlyOfficeEditor from '@/components/parapheur/OnlyOfficeEditor.vue'
 import UserAutocomplete from '@/components/common/UserAutocomplete.vue'
 import { expectedActionChoices, formatDateTimeFr, isOverdue } from '@/utils/parapheurUi'
@@ -577,7 +578,7 @@ const circuitSteps = computed(() => {
           {{ dossier.object }}
         </h4>
         <div class="text-body-1 text-medium-emphasis">
-          {{ dossier.reference }} · {{ dossier.type?.name }} · {{ dossier.structure?.code }}
+          {{ dossier.reference }} · {{ documentTypeNames(dossier) }} · {{ dossier.structure?.code }}
         </div>
       </div>
       <div class="d-flex flex-wrap align-center gap-2">

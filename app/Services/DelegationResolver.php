@@ -65,7 +65,18 @@ class DelegationResolver
             return true;
         }
 
-        return in_array((int) $document->document_type_id, array_map('intval', $types), true);
+        $allowed = array_map('intval', $types);
+        if (! in_array((int) $document->document_type_id, $allowed, true)) {
+            return false;
+        }
+
+        foreach ($document->additionalTypes as $additionalType) {
+            if (! in_array((int) $additionalType->id, $allowed, true)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function allowsAction(Delegation $delegation, string $action): bool

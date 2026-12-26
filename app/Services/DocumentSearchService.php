@@ -33,6 +33,7 @@ class DocumentSearchService
         $query = $this->baseFilteredQuery($user, $criteria)
             ->with([
                 'type:id,code,name',
+                'additionalTypes:id,code,name',
                 'category:id,code,name',
                 'domain:id,code,name',
                 'structure:id,code,name',
@@ -357,12 +358,25 @@ class DocumentSearchService
             'publication_status', 'exercise_year',
         ] as $field) {
             if (isset($criteria[$field]) && $criteria[$field] !== '' && $criteria[$field] !== null) {
+                if ($field === 'document_type_id') {
+                    $typeId = $criteria[$field];
+                    $query->where(function (Builder $q) use ($typeId) {
+                        $q->where('documents.document_type_id', $typeId)
+                            ->orWhereHas('additionalTypes', fn (Builder $t) => $t->where('document_types.id', $typeId));
+                    });
+
+                    continue;
+                }
                 $query->where($field, $criteria[$field]);
             }
         }
 
         if (! empty($criteria['type_id']) && empty($criteria['document_type_id'])) {
-            $query->where('document_type_id', $criteria['type_id']);
+            $typeId = $criteria['type_id'];
+            $query->where(function (Builder $q) use ($typeId) {
+                $q->where('documents.document_type_id', $typeId)
+                    ->orWhereHas('additionalTypes', fn (Builder $t) => $t->where('document_types.id', $typeId));
+            });
         }
 
         if (! empty($criteria['keywords'])) {

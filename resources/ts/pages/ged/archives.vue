@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { documentTypeNames } from '@/utils/parapheurUi'
 import GedBackButton from '@/components/ged/GedBackButton.vue'
 import ParapheurPageHeader from '@/components/parapheur/ParapheurPageHeader.vue'
 import { useGedDocumentList } from '@/composables/useGedDocumentList'
@@ -41,7 +42,7 @@ onMounted(load)
           {{ item.title || item.object }}
         </template>
         <template #item.type="{ item }">
-          {{ item.type?.name || '—' }}
+          {{ documentTypeNames(item) || '—' }}
         </template>
         <template #item.structure="{ item }">
           {{ item.structure?.code || '—' }}

@@ -341,7 +341,7 @@ class DocumentService
     public function detailPayload(Document $document, User $user): array
     {
         $document->loadMissing([
-            'type', 'category', 'domain', 'structure', 'ownerStructure', 'classificationNode', 'folder',
+            'type', 'additionalTypes', 'category', 'domain', 'structure', 'ownerStructure', 'classificationNode', 'folder',
             'author', 'documentOwner', 'currentAssignee', 'latestVersion', 'officialVersion', 'versions.uploader',
             'attachments.uploader', 'tags', 'accessRules.user', 'accessRules.structure',
             'outgoingLinks.target.type', 'incomingLinks.source.type',
@@ -391,6 +391,7 @@ class DocumentService
             'antivirus_status' => $document->antivirus_status,
             'is_favorite' => app(DocumentEngagementService::class)->isFavorite($user, $document),
             'type' => $document->type,
+            'additional_types' => $document->additionalTypes,
             'category' => $document->category,
             'domain' => $document->domain,
             'structure' => $document->structure,

@@ -79,6 +79,7 @@ declare global {
   const directionLabel: typeof import('./resources/ts/utils/courrierUi')['directionLabel']
   const documentKindLabels: typeof import('./resources/ts/utils/meetingsUi')['documentKindLabels']
   const documentTemplateKindLabels: typeof import('./resources/ts/utils/courrierUi')['documentTemplateKindLabels']
+  const documentTypeNames: typeof import('./resources/ts/utils/parapheurUi')['documentTypeNames']
   const downloadMeetingHtml: typeof import('./resources/ts/utils/meetingsUi')['downloadMeetingHtml']
   const eagerComputed: typeof import('@vueuse/core')['eagerComputed']
   const effectScope: typeof import('vue')['effectScope']
@@ -589,6 +590,7 @@ declare module 'vue' {
     readonly directionLabel: UnwrapRef<typeof import('./resources/ts/utils/courrierUi')['directionLabel']>
     readonly documentKindLabels: UnwrapRef<typeof import('./resources/ts/utils/meetingsUi')['documentKindLabels']>
     readonly documentTemplateKindLabels: UnwrapRef<typeof import('./resources/ts/utils/courrierUi')['documentTemplateKindLabels']>
+    readonly documentTypeNames: UnwrapRef<typeof import('./resources/ts/utils/parapheurUi')['documentTypeNames']>
     readonly downloadMeetingHtml: UnwrapRef<typeof import('./resources/ts/utils/meetingsUi')['downloadMeetingHtml']>
     readonly eagerComputed: UnwrapRef<typeof import('@vueuse/core')['eagerComputed']>
     readonly effectScope: UnwrapRef<typeof import('vue')['effectScope']>

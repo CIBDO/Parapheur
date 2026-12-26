@@ -54,6 +54,15 @@ class ParapheurService
             'confidentiality' => 'confidentiality',
         ] as $key => $column) {
             if (array_key_exists($key, $filters) && $filters[$key] !== null && $filters[$key] !== '') {
+                if ($key === 'document_type_id') {
+                    $typeId = $filters[$key];
+                    $query->where(function ($q) use ($typeId) {
+                        $q->where('documents.document_type_id', $typeId)
+                            ->orWhereHas('additionalTypes', fn ($t) => $t->where('document_types.id', $typeId));
+                    });
+
+                    continue;
+                }
                 $query->where($column, $filters[$key]);
             }
         }
@@ -162,7 +171,7 @@ class ParapheurService
     {
         if ($user->can('admin.access') && $folder === null) {
             $query = Document::query()
-                ->with(['type', 'structure', 'author', 'currentAssignee', 'latestVersion']);
+                ->with(['type', 'additionalTypes:id,code,name', 'structure', 'author', 'currentAssignee', 'latestVersion']);
 
             $this->applyMetadataFilters($query, $filters);
 
@@ -174,7 +183,7 @@ class ParapheurService
 
         if ($folder === ParapheurFolder::Envoyes->value) {
             $query = $this->sentDocumentsQuery($user)
-                ->with(['type', 'structure', 'author', 'currentAssignee', 'latestVersion']);
+                ->with(['type', 'additionalTypes:id,code,name', 'structure', 'author', 'currentAssignee', 'latestVersion']);
 
             $this->applyMetadataFilters($query, $filters);
 
@@ -185,7 +194,7 @@ class ParapheurService
         }
 
         $query = Document::query()
-            ->with(['type', 'structure', 'author', 'currentAssignee', 'latestVersion']);
+            ->with(['type', 'additionalTypes:id,code,name', 'structure', 'author', 'currentAssignee', 'latestVersion']);
 
         if ($folder === ParapheurFolder::ATraiter->value) {
             $query->where(function ($q) use ($user) {

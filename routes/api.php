@@ -141,6 +141,7 @@ Route::middleware(['auth:sanctum', 'auth.idle', 'password.changed'])->group(func
 
     Route::get('/meta/document-types', [MetaController::class, 'documentTypes']);
     Route::get('/meta/structures', [MetaController::class, 'structures']);
+    Route::get('/meta/issuing-structure', [MetaController::class, 'issuingStructure']);
     Route::get('/meta/users', [MetaController::class, 'users']);
     Route::get('/meta/workflows', [MetaController::class, 'workflows']);
 

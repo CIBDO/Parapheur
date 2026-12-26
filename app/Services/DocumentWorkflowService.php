@@ -77,6 +77,20 @@ class DocumentWorkflowService
                 'current_version' => $mainFile ? 1 : 0,
             ]);
 
+            if (! empty($data['document_type_ids'])) {
+                $additionalIds = array_values(array_unique(array_filter(
+                    array_map('intval', $data['document_type_ids']),
+                    fn (int $id) => $id !== (int) $document->document_type_id,
+                )));
+                foreach ($additionalIds as $index => $typeId) {
+                    DB::table('document_additional_types')->insert([
+                        'document_id' => $document->id,
+                        'document_type_id' => $typeId,
+                        'sort_order' => $index,
+                    ]);
+                }
+            }
+
             if ($mainFile) {
                 $this->storeMainVersion($document, $author, $mainFile, 'Version initiale');
             }
@@ -100,7 +114,7 @@ class DocumentWorkflowService
 
             $this->audit->log('document.created', $document);
 
-            return $document->fresh(['type', 'structure', 'author', 'latestVersion', 'attachments']);
+            return $document->fresh(['type', 'additionalTypes', 'structure', 'author', 'latestVersion', 'attachments']);
         });
     }
 

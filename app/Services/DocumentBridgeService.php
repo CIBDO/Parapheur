@@ -125,6 +125,10 @@ class DocumentBridgeService
                 'object' => 'Copie de travail — '.($source->title ?: $source->object),
                 'title' => 'Copie de travail — '.($source->title ?: $source->object),
                 'document_type_id' => $source->document_type_id,
+                'document_type_ids' => array_merge(
+                    [(int) $source->document_type_id],
+                    $source->additionalTypes()->pluck('document_types.id')->map(fn ($id) => (int) $id)->all(),
+                ),
                 'structure_id' => $actor->structure_id ?? $source->structure_id,
                 'confidentiality' => $source->confidentiality?->value ?? 'normal',
                 'priority' => $source->priority?->value ?? 'normale',

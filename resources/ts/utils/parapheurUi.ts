@@ -147,3 +147,20 @@ export const formatDateTimeFr = (value?: string | null) => {
 
   return date.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
 }
+
+export const documentTypeNames = (doc: any): string => {
+  if (!doc)
+    return ''
+
+  const types = [doc.type, ...(doc.additional_types ?? [])].filter(Boolean)
+  const seen = new Set()
+
+  return types.filter((type: any) => {
+    const key = type.id ?? type.name
+    if (!type.name || seen.has(key))
+      return false
+    seen.add(key)
+
+    return true
+  }).map((type: any) => type.name).join(', ')
+}
